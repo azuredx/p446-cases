@@ -144,6 +144,13 @@
     .num { text-align:right !important; }
     .footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--muted); padding:6px 4px; }
     .footer a { color:var(--blue-hi); text-decoration:none; }
+    .uh-wrap { display:flex; flex-direction:column; gap:6px; border-top:1px solid var(--border); padding-top:10px; }
+    .uh-head { display:flex; justify-content:space-between; align-items:center; font-size:10px; color:var(--muted); letter-spacing:.08em; }
+    .uh-strip { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
+    .uh-pill { flex-shrink:0; display:flex; flex-direction:column; gap:2px; min-width:118px; max-width:155px; padding:7px 9px; background:#0b121a; border:1px solid var(--border); border-radius:7px; border-left:3px solid #3f4e5e; font-size:10px; }
+    .uh-pill.win { border-left-color:var(--blue-hi); background:rgba(90,176,212,.08); }
+    .uh-pill .uh-t { font-weight:700; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .uh-pill .uh-m { color:var(--muted); }
   </style>
 </head>
 <body>
@@ -248,6 +255,13 @@
       </div>
 
       <div class="sub mono" id="pf-line" style="text-align:center">Provably Fair: выбери ставку и цель (RTP 96%)</div>
+      <div id="upg-share-bar" class="hidden" style="display:flex;justify-content:center">
+        <button class="btn btn-gold btn-sm" id="btn-share-upg">ПОДЕЛИТЬСЯ РЕЗУЛЬТАТОМ</button>
+      </div>
+      <div id="uh-wrap" class="uh-wrap hidden">
+        <div class="uh-head mono"><span>ПОСЛЕДНИЕ АПГРЕЙДЫ</span><button class="btn btn-sm" id="btn-uh-clear">ОЧИСТИТЬ</button></div>
+        <div class="uh-strip mono" id="uh-strip"></div>
+      </div>
 
       <input type="text" id="tgt-search" placeholder="Найти конкретный скин для цели..." />
       <div class="target-list" id="tgt-list"></div>
@@ -284,6 +298,22 @@
 
     const STORE_KEY = "p446_lab_v2";
     let store = JSON.parse(localStorage.getItem(STORE_KEY) || '{"bal":25000,"inv":[],"opened":0,"spent":0,"gained":0}');
+    if (!Array.isArray(store.upgHist)) store.upgHist = [];
+    let lastUpgEntry = null;
+    const SITE_URL = "https://azuredx.github.io/p446-cases/";
+    async function shareText(text, btn) {
+      const prev = btn ? btn.textContent : "";
+      try {
+        await navigator.clipboard.writeText(text);
+        if (btn) { btn.textContent = "СКОПИРОВАНО"; setTimeout(() => { btn.textContent = prev; }, 1400); }
+      } catch {
+        prompt("Скопируй и отправь в Discord:", text);
+      }
+    }
+    function curCaseName() {
+      const opt = el("sel-case").options[el("sel-case").selectedIndex];
+      return opt ? opt.text.replace(/\s*\([^)]*\)$/, "") : "кейс";
+    }
     let db = null, allSkinsPool = [], spinning = false, upgSpinning = false, soundOn = true, audioCtx = null;
     let upgSrc = { kind:"bal", amount:1000, item:null }, upgTarget = null, upgMode = "under", wheelAngle = 0;
 
@@ -386,10 +416,15 @@
         <div class="act-row">
           <button class="btn btn-primary" id="rev-upg" style="flex:1">В АПГРЕЙДЕР</button>
           <button class="btn" id="rev-sell" style="flex:1">ПРОДАТЬ (+${fmt(w.value)})</button>
+          <button class="btn btn-gold" id="rev-share">В ДС</button>
         </div>
       </div>`;
       el("rev-upg").onclick = () => { upgSrc = { kind:"inv", item:w, amount:w.value }; switchTab("upgrade"); autoPickTarget(2); };
       el("rev-sell").onclick = () => { sellItem(w.uid); box.classList.add("hidden"); };
+      el("rev-share").onclick = () => {
+        const txtMsg = `выбил ${w.group_key} за ${fmt(w.value)} монет (x${mult}) из ${curCaseName()} на p446 lab\n${SITE_URL}`;
+        shareText(txtMsg, el("rev-share"));
+      };
     }
 
     function openCase(fast = false, count = 1) {
@@ -409,7 +444,11 @@
             ${w.image?`<img src="${esc(w.image)}" alt=""/>`:""}
             <div style="font-size:10px;color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(w.skin)}</div>
             <div class="mono" style="font-size:11px;font-weight:700;color:${w.color}">${fmt(w.value)}</div>
-          </div>`).join("")}</div>`;
+          </div>`).join("")}</div><div class="act-row" style="margin-top:8px"><button class="btn btn-gold btn-sm" id="rev-x3-share" style="flex:1">ПОДЕЛИТЬСЯ ЛУЧШИМ В ДС</button></div>`;
+        el("rev-x3-share").onclick = () => {
+          const mult = (best.value / Math.max(1, best.case_cost)).toFixed(2);
+          shareText(`с x3 в ${curCaseName()} выбил ${best.group_key} за ${fmt(best.value)} монет (x${mult}) на p446 lab\n${SITE_URL}`, el("rev-x3-share"));
+        };
         spinning = false; el("btn-open").disabled = el("btn-fast").disabled = el("btn-x3").disabled = false;
         return;
       }
@@ -542,6 +581,22 @@
       });
     }
 
+    function renderUpgHist() {
+      const wrap = el("uh-wrap"), strip = el("uh-strip");
+      if (!store.upgHist.length) { wrap.classList.add("hidden"); return; }
+      wrap.classList.remove("hidden");
+      strip.innerHTML = store.upgHist.map((h, i) => `
+        <div class="uh-pill ${h.won ? 'win' : ''}" data-uhi="${i}" style="cursor:${h.won?'pointer':'default'}">
+          <div class="uh-t" style="color:${h.won ? 'var(--blue-hi)' : '#a1adb9'}">${h.won ? 'WIN x' + h.mult : (h.near !== null && h.near <= 3.5 ? 'MISS ' + h.near.toFixed(1) + '%' : 'MISS')}</div>
+          <div class="uh-t">${esc(h.tgtName)}</div>
+          <div class="uh-m">${fmt(h.sv)} -> ${fmt(h.tv)} (${h.chance}%)</div>
+        </div>`).join("");
+      strip.querySelectorAll(".uh-pill.win").forEach(node => node.onclick = () => {
+        const h = store.upgHist[Number(node.dataset.uhi)];
+        if (h) shareText(`апнул ${fmt(h.sv)} -> ${h.tgtName} (${fmt(h.tv)} монет, x${h.mult}, шанс ${h.chance}%) на p446 lab\n${SITE_URL}`, el("btn-share-upg"));
+      });
+    }
+
     function renderUpgrader() {
       if (upgSrc.kind === "inv" && upgSrc.item) {
         el("upg-src-box").innerHTML = `${upgSrc.item.image?`<img src="${esc(upgSrc.item.image)}" alt=""/>`:""}
@@ -566,6 +621,7 @@
       el("btn-flip-zone").textContent = upgMode === "under" ? "ЗОНА: НИЖЕ" : "ЗОНА: ВЫШЕ";
       drawWheel(wheelAngle, chance);
       renderTargetList();
+      renderUpgHist();
     }
 
     function runUpgrade() {
@@ -608,6 +664,17 @@
         const rangeTxt = upgMode === "under" ? `<= ${chance.toFixed(2)}%` : `>= ${(100-chance).toFixed(2)}%`;
         el("pf-line").textContent = `roll ${roll.toFixed(2)}% (${rangeTxt}) · seed ${seed}`;
 
+        const dist = upgMode === "under" ? Math.min(roll - chance, 100 - roll) : Math.min((100 - chance) - roll, roll);
+        const hEntry = {
+          won, mult:(tv/sv).toFixed(2), chance:chance.toFixed(2), roll:roll.toFixed(2),
+          near: won ? null : Math.max(0, dist), sv, tv, tgtName: targetSnap.group_key,
+        };
+        store.upgHist.unshift(hEntry);
+        store.upgHist = store.upgHist.slice(0, 20);
+        lastUpgEntry = hEntry;
+        el("upg-share-bar").classList.remove("hidden");
+        el("btn-share-upg").textContent = won ? "ПОДЕЛИТЬСЯ ЗАХОДОМ В ДС" : "ПОДЕЛИТЬСЯ ПРОМАХОМ В ДС";
+
         if (won) {
           store.inv.unshift(targetSnap);
           flashScreen(targetSnap.color); shakeScreen(); burst(targetSnap.color, 75, 11); winFanfare("gold");
@@ -615,7 +682,6 @@
           upgSrc = { kind:"inv", item:targetSnap, amount:targetSnap.value };
           autoPickTarget(2);
         } else {
-          const dist = upgMode === "under" ? Math.min(roll - chance, 100 - roll) : Math.min((100 - chance) - roll, roll);
           tone(130, 0.28, 0.12, "sawtooth", 70);
           el("w-msg").textContent = dist <= 3.5 ? `ПРОМАХ НА ${dist.toFixed(2)}%` : "НЕ ЗАШЛО";
           if (stakedItem) upgSrc = { kind:"bal", amount:Math.min(store.bal, 1000), item:null };
@@ -645,7 +711,16 @@
       store.inv = store.inv.filter(it => { if (it.value < 500) { gained += it.value; return false; } return true; });
       store.bal += gained; save(); renderInv();
     };
-    el("btn-reset-all").onclick = () => { store = {bal:25000,inv:[],opened:0,spent:0,gained:0}; save(); renderInv(); };
+    el("btn-reset-all").onclick = () => { store = {bal:25000,inv:[],opened:0,spent:0,gained:0,upgHist:[]}; lastUpgEntry=null; el("upg-share-bar").classList.add("hidden"); save(); renderInv(); renderUpgHist(); };
+    el("btn-uh-clear").onclick = () => { store.upgHist = []; save(); renderUpgHist(); };
+    el("btn-share-upg").onclick = () => {
+      if (!lastUpgEntry) return;
+      const h = lastUpgEntry;
+      const msg = h.won
+        ? `апнул ${fmt(h.sv)} -> ${h.tgtName} (${fmt(h.tv)} монет, x${h.mult}, шанс ${h.chance}%) на p446 lab\n${SITE_URL}`
+        : `почти апнул ${fmt(h.sv)} -> ${h.tgtName} (шанс ${h.chance}%, roll ${h.roll}%) на p446 lab\n${SITE_URL}`;
+      shareText(msg, el("btn-share-upg"));
+    };
 
     el("btn-ev").onclick = () => {
       if (!db) return;
