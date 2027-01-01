@@ -255,9 +255,6 @@
       </div>
 
       <div class="sub mono" id="pf-line" style="text-align:center">Provably Fair: выбери ставку и цель (RTP 96%)</div>
-      <div id="upg-share-bar" class="hidden" style="display:flex;justify-content:center">
-        <button class="btn btn-gold btn-sm" id="btn-share-upg">ПОДЕЛИТЬСЯ РЕЗУЛЬТАТОМ</button>
-      </div>
       <div id="uh-wrap" class="uh-wrap hidden">
         <div class="uh-head mono"><span>ПОСЛЕДНИЕ АПГРЕЙДЫ</span><button class="btn btn-sm" id="btn-uh-clear">ОЧИСТИТЬ</button></div>
         <div class="uh-strip mono" id="uh-strip"></div>
@@ -416,15 +413,10 @@
         <div class="act-row">
           <button class="btn btn-primary" id="rev-upg" style="flex:1">В АПГРЕЙДЕР</button>
           <button class="btn" id="rev-sell" style="flex:1">ПРОДАТЬ (+${fmt(w.value)})</button>
-          <button class="btn btn-gold" id="rev-share">В ДС</button>
         </div>
       </div>`;
       el("rev-upg").onclick = () => { upgSrc = { kind:"inv", item:w, amount:w.value }; switchTab("upgrade"); autoPickTarget(2); };
       el("rev-sell").onclick = () => { sellItem(w.uid); box.classList.add("hidden"); };
-      el("rev-share").onclick = () => {
-        const txtMsg = `выбил ${w.group_key} за ${fmt(w.value)} монет (x${mult}) из ${curCaseName()} на p446 lab\n${SITE_URL}`;
-        shareText(txtMsg, el("rev-share"));
-      };
     }
 
     function openCase(fast = false, count = 1) {
@@ -444,11 +436,7 @@
             ${w.image?`<img src="${esc(w.image)}" alt=""/>`:""}
             <div style="font-size:10px;color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(w.skin)}</div>
             <div class="mono" style="font-size:11px;font-weight:700;color:${w.color}">${fmt(w.value)}</div>
-          </div>`).join("")}</div><div class="act-row" style="margin-top:8px"><button class="btn btn-gold btn-sm" id="rev-x3-share" style="flex:1">ПОДЕЛИТЬСЯ ЛУЧШИМ В ДС</button></div>`;
-        el("rev-x3-share").onclick = () => {
-          const mult = (best.value / Math.max(1, best.case_cost)).toFixed(2);
-          shareText(`с x3 в ${curCaseName()} выбил ${best.group_key} за ${fmt(best.value)} монет (x${mult}) на p446 lab\n${SITE_URL}`, el("rev-x3-share"));
-        };
+          </div>`).join("")}</div>`;
         spinning = false; el("btn-open").disabled = el("btn-fast").disabled = el("btn-x3").disabled = false;
         return;
       }
@@ -586,15 +574,11 @@
       if (!store.upgHist.length) { wrap.classList.add("hidden"); return; }
       wrap.classList.remove("hidden");
       strip.innerHTML = store.upgHist.map((h, i) => `
-        <div class="uh-pill ${h.won ? 'win' : ''}" data-uhi="${i}" style="cursor:${h.won?'pointer':'default'}">
+        <div class="uh-pill ${h.won ? 'win' : ''}" data-uhi="${i}">
           <div class="uh-t" style="color:${h.won ? 'var(--blue-hi)' : '#a1adb9'}">${h.won ? 'WIN x' + h.mult : (h.near !== null && h.near <= 3.5 ? 'MISS ' + h.near.toFixed(1) + '%' : 'MISS')}</div>
           <div class="uh-t">${esc(h.tgtName)}</div>
           <div class="uh-m">${fmt(h.sv)} -> ${fmt(h.tv)} (${h.chance}%)</div>
         </div>`).join("");
-      strip.querySelectorAll(".uh-pill.win").forEach(node => node.onclick = () => {
-        const h = store.upgHist[Number(node.dataset.uhi)];
-        if (h) shareText(`апнул ${fmt(h.sv)} -> ${h.tgtName} (${fmt(h.tv)} монет, x${h.mult}, шанс ${h.chance}%) на p446 lab\n${SITE_URL}`, el("btn-share-upg"));
-      });
     }
 
     function renderUpgrader() {
@@ -672,8 +656,6 @@
         store.upgHist.unshift(hEntry);
         store.upgHist = store.upgHist.slice(0, 20);
         lastUpgEntry = hEntry;
-        el("upg-share-bar").classList.remove("hidden");
-        el("btn-share-upg").textContent = won ? "ПОДЕЛИТЬСЯ ЗАХОДОМ В ДС" : "ПОДЕЛИТЬСЯ ПРОМАХОМ В ДС";
 
         if (won) {
           store.inv.unshift(targetSnap);
@@ -711,16 +693,8 @@
       store.inv = store.inv.filter(it => { if (it.value < 500) { gained += it.value; return false; } return true; });
       store.bal += gained; save(); renderInv();
     };
-    el("btn-reset-all").onclick = () => { store = {bal:25000,inv:[],opened:0,spent:0,gained:0,upgHist:[]}; lastUpgEntry=null; el("upg-share-bar").classList.add("hidden"); save(); renderInv(); renderUpgHist(); };
+    el("btn-reset-all").onclick = () => { store = {bal:25000,inv:[],opened:0,spent:0,gained:0,upgHist:[]}; save(); renderInv(); renderUpgHist(); };
     el("btn-uh-clear").onclick = () => { store.upgHist = []; save(); renderUpgHist(); };
-    el("btn-share-upg").onclick = () => {
-      if (!lastUpgEntry) return;
-      const h = lastUpgEntry;
-      const msg = h.won
-        ? `апнул ${fmt(h.sv)} -> ${h.tgtName} (${fmt(h.tv)} монет, x${h.mult}, шанс ${h.chance}%) на p446 lab\n${SITE_URL}`
-        : `почти апнул ${fmt(h.sv)} -> ${h.tgtName} (шанс ${h.chance}%, roll ${h.roll}%) на p446 lab\n${SITE_URL}`;
-      shareText(msg, el("btn-share-upg"));
-    };
 
     el("btn-ev").onclick = () => {
       if (!db) return;
