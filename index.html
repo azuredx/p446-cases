@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>Project446 · Симулятор всех кейсов</title>
+  <style>
+    :root {
+      color-scheme:dark; --bg:#0f1924; --panel:#171d25; --border:#324965;
+      --line:rgba(214,230,255,.13); --text:#dcdedf; --muted:#8b929a; --blue:#53a4c4; --frost:#bed9fe;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    html, body { color-scheme:dark; background:var(--bg); color:var(--text); }
+    body {
+      min-height:100dvh; font-family:"Motiva Sans","Segoe UI",-apple-system,sans-serif;
+      background-image:radial-gradient(900px 440px at 50% -160px,rgba(38,73,99,.42),transparent 72%),linear-gradient(#171d25,#0f1924 520px 100%);
+      padding:14px; display:flex; flex-direction:column; align-items:center;
+    }
+    img { filter:none !important; -webkit-filter:none !important; }
+    .mono { font-family:"SFMono-Regular",Consolas,ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+    .hidden { display:none !important; }
+    .wrap { width:100%; max-width:560px; display:flex; flex-direction:column; gap:12px; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid var(--line); gap:8px; flex-wrap:wrap; }
+    .brand { font-size:12px; font-weight:700; letter-spacing:.12em; color:var(--blue); }
+    .sub { font-size:11px; color:var(--muted); }
+    .btn {
+      border:1px solid var(--border); border-radius:.25rem; background:#23262e; color:var(--text);
+      font-size:11px; font-weight:600; letter-spacing:.05em; padding:8px 11px; cursor:pointer;
+    }
+    .btn-accent { background:#264963; border-color:var(--blue); color:#fff; }
+    .btn:disabled { opacity:.4; cursor:default; }
+    select {
+      background:#0f1924; border:1px solid var(--border); border-radius:.25rem;
+      color:#fff; padding:9px 10px; font-size:13px; flex:1; outline:none; min-width:170px;
+    }
+    .stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+    .st { display:flex; flex-direction:column; }
+    .st span:first-child { font-size:10px; color:var(--muted); }
+    .st span:last-child { font-size:14px; font-weight:700; color:#fff; }
+    .case-head { display:flex; align-items:center; gap:10px; }
+    .case-img { width:54px; height:42px; object-fit:contain; }
+
+    .roulette-wrap {
+      position:relative; height:136px; background:#0b121b; border:1px solid var(--border);
+      border-radius:.5rem; overflow:hidden; display:flex; align-items:center;
+    }
+    .center-pin { position:absolute; left:50%; top:0; bottom:0; width:2px; background:#e4ae39; z-index:4; transform:translateX(-50%); }
+    .tape { display:flex; align-items:center; gap:8px; padding-left:50%; will-change:transform; }
+    .slot {
+      width:132px; height:114px; flex-shrink:0; background:#171d25; border:1px solid rgba(214,230,255,.12);
+      border-radius:.25rem; display:flex; flex-direction:column; justify-content:space-between; padding:6px 8px;
+      border-bottom-width:4px;
+    }
+    .slot-img { width:100%; height:54px; object-fit:contain; }
+    .slot-name { font-size:10px; font-weight:600; color:#fff; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .slot-meta { display:flex; justify-content:space-between; font-size:10px; color:var(--muted); }
+    .slot-val { color:var(--frost); font-weight:700; }
+
+    .result-box {
+      padding:12px; border:1px solid var(--border); border-radius:.5rem; background:rgba(16,23,33,.85);
+      display:flex; align-items:center; gap:12px;
+    }
+    .res-img { width:84px; height:60px; object-fit:contain; background:#0b121b; border-radius:.25rem; border:1px solid var(--line); }
+    .ev-box {
+      padding:12px; border:1px solid var(--border); border-radius:.5rem; background:#101721;
+      font-size:12px; display:flex; flex-direction:column; gap:6px;
+    }
+    .m-row { display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); font-size:12px; gap:8px; }
+    .mini-img { width:36px; height:26px; object-fit:contain; vertical-align:middle; margin-right:6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <div class="brand mono">PROJECT446 // СИМУЛЯТОР КЕЙСОВ</div>
+        <div class="sub mono" id="upd-at">Загрузка базы цен...</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn" id="btn-sound">ЗВУК: ВКЛ</button>
+        <button class="btn" id="btn-reset">СБРОС</button>
+      </div>
+    </div>
+
+    <div class="stats-row mono">
+      <div class="st"><span>ОТКРЫТО</span><span id="s-n">0</span></div>
+      <div class="st"><span>ПОТРАЧЕНО</span><span id="s-spent">0</span></div>
+      <div class="st"><span>ВЫБИТО</span><span id="s-gain">0</span></div>
+      <div class="st"><span>ОКУП (ROI)</span><span id="s-roi">0%</span></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="case-head">
+        <img id="case-img" class="case-img" src="" alt="" />
+        <select id="sel-case" style="min-width:0;width:100%"></select>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-accent" id="btn-open" style="flex:1">ОТКРЫТЬ</button>
+        <button class="btn" id="btn-fast" style="min-width:104px">БЫСТРО</button>
+      </div>
+    </div>
+
+    <div class="roulette-wrap">
+      <div class="center-pin"></div>
+      <div class="tape" id="tape"></div>
+    </div>
+
+    <div class="result-box hidden" id="res-box"></div>
+
+    <button class="btn" id="btn-ev">ТЕСТ 10 000x (МАТОЖИДАНИЕ EV)</button>
+    <div class="ev-box mono hidden" id="ev-box"></div>
+
+    <div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:6px" class="mono">ПОСЛЕДНИЕ ДРОПЫ (ЛОКАЛЬНАЯ ИСТОРИЯ)</div>
+      <div id="hist-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const el = id => document.getElementById(id);
+    const fmt = n => Number(n||0).toLocaleString("ru-RU");
+    const esc = s => String(s||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    const TIER_COL = { blue:"#4b69ff", purple:"#8847ff", pink:"#d32ce6", red:"#eb4b4b", gold:"#e4ae39" };
+    const WEAR_SHORT = { "Factory New":"FN", "Minimal Wear":"MW", "Field-Tested":"FT", "Well-Worn":"WW", "Battle-Scarred":"BS", "Vanilla":"VAN" };
+    const WEAR_W = { "Factory New":4, "Minimal Wear":14, "Field-Tested":44, "Well-Worn":14, "Battle-Scarred":24 };
+
+    let db = null, spinning = false, soundOn = true, audioCtx = null;
+    let stats = JSON.parse(localStorage.getItem("p446_sim_stats") || '{"opened":0,"spent":0,"gained":0,"recent":[]}');
+
+    function saveStats() {
+      localStorage.setItem("p446_sim_stats", JSON.stringify(stats));
+    }
+
+    function playTick(freq = 760) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "triangle"; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.025);
+        g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.028);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + 0.03);
+      } catch {}
+    }
+
+    function pickWear(validWears) {
+      if (!validWears || !validWears.length) return "Vanilla";
+      const total = validWears.reduce((a, w) => a + (WEAR_W[w] || 10), 0);
+      let r = Math.random() * total;
+      for (const w of validWears) {
+        r -= (WEAR_W[w] || 10);
+        if (r <= 0) return w;
+      }
+      return validWears[0];
+    }
+
+    function rollTier() {
+      const r = Math.random() * 100;
+      if (r < 0.26) return "gold";
+      if (r < 0.90) return "red";
+      if (r < 4.10) return "pink";
+      if (r < 20.08) return "purple";
+      return "blue";
+    }
+
+    function rollItem(caseObj) {
+      const tier = rollTier();
+      const pool = caseObj.pools[tier];
+      const skinName = pool[Math.floor(Math.random() * pool.length)];
+      const sk = db.skins[skinName] || { image:"", wears:["Field-Tested"], st:false, prices:{"Field-Tested":50} };
+      const wear = pickWear(sk.wears);
+      const isSt = sk.st && Math.random() < 0.10;
+      const pKey = isSt ? `ST|${wear}` : wear;
+      const val = sk.prices[pKey] || sk.prices[wear] || 50;
+      let gk = skinName;
+      if (isSt) gk = skinName.startsWith("★ ") ? `★ StatTrak™ ${skinName.slice(2)}` : `StatTrak™ ${skinName}`;
+      if (wear !== "Vanilla") gk = `${gk} (${wear})`;
+      return {
+        case_name: caseObj.name, case_cost: caseObj.price, skin: skinName,
+        group_key: gk, tier, color: TIER_COL[tier], wear, is_st: isSt, value: val, image: sk.image || ""
+      };
+    }
+
+    function renderStats() {
+      const roi = stats.spent > 0 ? ((stats.gained / stats.spent) * 100).toFixed(1) : "0.0";
+      el("s-n").textContent = fmt(stats.opened);
+      el("s-spent").textContent = fmt(stats.spent);
+      el("s-gain").textContent = fmt(stats.gained);
+      el("s-roi").textContent = roi + "%";
+      el("hist-list").innerHTML = stats.recent.map(r => `
+        <div class="m-row mono">
+          <span style="display:flex;align-items:center;overflow:hidden">
+            ${r.image?`<img class="mini-img" src="${esc(r.image)}" alt=""/>`:""}
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${r.color}">${esc(r.group_key)}</span>
+          </span>
+          <span style="color:${r.value>=r.case_cost?'#67c1f5':'#aab8cb'}">${fmt(r.value)}</span>
+        </div>`).join("") || `<div style="font-size:12px;color:var(--muted)">Пока пусто</div>`;
+    }
+
+    function showWin(w) {
+      const box = el("res-box");
+      box.classList.remove("hidden"); box.style.borderColor = w.color;
+      const diff = w.value - w.case_cost;
+      box.innerHTML = `
+        ${w.image?`<img class="res-img" src="${esc(w.image)}" alt=""/>`:""}
+        <div style="flex:1">
+          <div style="font-size:14px;font-weight:700;color:#fff">${esc(w.group_key)}</div>
+          <div class="mono" style="font-size:11px;color:var(--muted)">Кейс: ${fmt(w.case_cost)} · Разница: ${diff>=0?'+':''}${fmt(diff)}</div>
+        </div>
+        <div class="mono" style="font-size:20px;font-weight:700;color:${w.color}">${fmt(w.value)}</div>`;
+    }
+
+    function openCase(fast = false) {
+      if (!db || spinning) return;
+      const cObj = db.cases[Number(el("sel-case").value)];
+      if (!cObj) return;
+      spinning = true; el("btn-open").disabled = true; el("btn-fast").disabled = true;
+
+      const win = rollItem(cObj);
+      const tapeData = Array.from({length:36}, () => rollItem(cObj));
+      tapeData[30] = win;
+
+      const tape = el("tape");
+      tape.style.transition = "none"; tape.style.transform = "translateX(0px)";
+      tape.innerHTML = tapeData.map(it => `
+        <div class="slot" style="border-bottom-color:${it.color}">
+          ${it.image?`<img class="slot-img" src="${esc(it.image)}" alt=""/>`:`<div style="height:54px"></div>`}
+          <div class="slot-name">${esc(it.skin)}</div>
+          <div class="slot-meta"><span>${it.is_st?'ST ':''}${WEAR_SHORT[it.wear]||""}</span><span class="slot-val mono">${fmt(it.value)}</span></div>
+        </div>`).join("");
+
+      const finish = () => {
+        stats.opened += 1; stats.spent += win.case_cost; stats.gained += win.value;
+        stats.recent.unshift(win); stats.recent = stats.recent.slice(0, 30);
+        saveStats(); showWin(win); renderStats();
+        spinning = false; el("btn-open").disabled = false; el("btn-fast").disabled = false;
+      };
+
+      const slotW = 140, shift = -(30 * slotW + 66 + (Math.random() - 0.5) * 70);
+      if (fast) {
+        tape.style.transform = `translateX(${shift}px)`; playTick(520); finish();
+      } else {
+        let lastSlot = -1;
+        function track() {
+          if (!spinning) return;
+          const tr = getComputedStyle(tape).transform;
+          if (tr && tr !== "none") {
+            const idx = Math.floor(Math.abs(new DOMMatrix(tr).m41) / slotW);
+            if (idx !== lastSlot) { lastSlot = idx; playTick(); }
+          }
+          requestAnimationFrame(track);
+        }
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          tape.style.transition = "transform 3.1s cubic-bezier(0.12, 0.85, 0.16, 1)";
+          tape.style.transform = `translateX(${shift}px)`;
+          requestAnimationFrame(track);
+        }));
+        setTimeout(finish, 3200);
+      }
+    }
+
+    el("btn-ev").addEventListener("click", () => {
+      if (!db) return;
+      const cObj = db.cases[Number(el("sel-case").value)];
+      let total = 0, wins = 0, gold = 0, red = 0, pink = 0, best = {value:0, group_key:""};
+      for (let i = 0; i < 10000; i++) {
+        const d = rollItem(cObj);
+        total += d.value;
+        if (d.value >= cObj.price) wins++;
+        if (d.tier === "gold") gold++; else if (d.tier === "red") red++; else if (d.tier === "pink") pink++;
+        if (d.value > best.value) best = d;
+      }
+      const avg = Math.round(total / 10000), ev = ((avg / Math.max(1, cObj.price)) * 100).toFixed(1);
+      const box = el("ev-box"); box.classList.remove("hidden");
+      box.innerHTML = `
+        <div style="color:#fff;font-weight:700">${esc(cObj.name)} (цена ${fmt(cObj.price)})</div>
+        <div>Средний дроп: <b style="color:#67c1f5">${fmt(avg)}</b> · Окупаемость (EV): <b>${ev}%</b></div>
+        <div>Шанс уйти в плюс с 1 кейса: <b>${((wins/10000)*100).toFixed(1)}%</b></div>
+        <div>Золотых: <b>${gold}</b> · Красных: <b>${red}</b> · Розовых: <b>${pink}</b></div>
+        <div>Топ дроп: <b style="color:#e4ae39">${esc(best.group_key)} (${fmt(best.value)})</b></div>`;
+    });
+
+    el("sel-case").addEventListener("change", () => {
+      const cObj = db.cases[Number(el("sel-case").value)];
+      if (cObj) el("case-img").src = cObj.image || "";
+    });
+    el("btn-open").addEventListener("click", () => openCase(false));
+    el("btn-fast").addEventListener("click", () => openCase(true));
+    el("btn-sound").addEventListener("click", () => { soundOn = !soundOn; el("btn-sound").textContent = soundOn ? "ЗВУК: ВКЛ" : "ЗВУК: ВЫКЛ"; });
+    el("btn-reset").addEventListener("click", () => {
+      stats = {opened:0, spent:0, gained:0, recent:[]}; saveStats();
+      el("res-box").classList.add("hidden"); renderStats();
+    });
+
+    (async function init() {
+      const r = await fetch("./data.json?t=" + Date.now());
+      db = await r.json();
+      el("upd-at").textContent = `${db.cases.length} кейсов · цены от ${db.updated_at}`;
+      el("sel-case").innerHTML = db.cases.map((c, idx) => `<option value="${idx}">${esc(c.name)} (${fmt(c.price)})</option>`).join("");
+      if (db.cases[0]) el("case-img").src = db.cases[0].image || "";
+      renderStats();
+    })();
+  </script>
+</body>
+</html>
